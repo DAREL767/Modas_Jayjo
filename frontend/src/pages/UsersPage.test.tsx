@@ -43,3 +43,14 @@ it("reactivates an inactive account and refreshes its actions", async () => {
   expect(await screen.findByRole("button", { name: "Desactivar" })).toBeInTheDocument();
   expect(screen.getByText("Activa")).toBeInTheDocument();
 });
+
+
+it("labels the owner and blocks edits, deactivation and role changes from another admin", async () => {
+  const owner = { id: "owner", username: "owner", email: "owner@example.com", full_name: "Titular", role: "admin" as const, is_active: true, is_owner: true };
+  vi.spyOn(api, "users").mockResolvedValue([owner]);
+  render(<UsersPage />);
+  expect(await screen.findByText("Propietario")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Cuenta protegida" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Editar" })).toBeDisabled();
+  expect(screen.getByRole("combobox", { name: "Rol de Titular" })).toBeDisabled();
+});

@@ -9,6 +9,7 @@ from app.modules.users.errors import (
     EmptyUserUpdateError,
     InvalidUserIdError,
     LastActiveAdminError,
+    OwnerProtectedError,
     UserNotFoundError,
 )
 from app.modules.users.schemas import UserCreate, UserResponse, UserRole, UserUpdate
@@ -45,6 +46,11 @@ def _raise_http_error(error: Exception) -> None:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="Debe enviar al menos un campo para actualizar",
+        ) from error
+    if isinstance(error, OwnerProtectedError):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="La cuenta propietaria no puede desactivarse ni perder su rol. Solo su titular puede editarla.",
         ) from error
     if isinstance(error, CannotModifySelfError):
         raise HTTPException(
@@ -106,6 +112,7 @@ async def update_user(
         CannotModifySelfError,
         InvalidUserIdError,
         LastActiveAdminError,
+        OwnerProtectedError,
         UserNotFoundError,
     ) as error:
         _raise_http_error(error)
@@ -121,6 +128,6 @@ async def deactivate_user(
         await service.deactivate_user(user_id, actor_user_id=str(current_user["_id"]))
     except (InvalidUserIdError, UserNotFoundError) as error:
         _raise_http_error(error)
-    except (CannotModifySelfError, LastActiveAdminError) as error:
+    except (CannotModifySelfError, LastActiveAdminError, OwnerProtectedError) as error:
         _raise_http_error(error)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -6,6 +6,7 @@ import { Button, ErrorNotice, Field, formatCop, Notice, Panel } from "../compone
 import { Modal } from "../components/Modal";
 import { SaleHistoryList } from "./sales/SaleHistoryList";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
+import { CashCalculator } from "./cash/CashCalculator";
 
 const todayInBogota = () => new Intl.DateTimeFormat("en-CA", {
   timeZone: "America/Bogota", year: "numeric", month: "2-digit", day: "2-digit",
@@ -27,6 +28,7 @@ export function CashRegisterPage({ onOpened }: { onOpened?: (session: CashSessio
   const [error, setError] = useState<unknown>(null);
   const [notice, setNotice] = useState("");
   const isAdmin = user?.role === "admin";
+  const expectedCash = session ? session.opening_cash_cop + session.sales_cash_cop + (session.exchange_cash_cop ?? 0) : 0;
 
   const reload = useCallback(async () => {
     if (!accessToken) return;
@@ -99,25 +101,34 @@ export function CashRegisterPage({ onOpened }: { onOpened?: (session: CashSessio
           <div className="sm:col-span-2"><Button type="submit" disabled={working}>{working ? "Abriendo…" : "Abrir caja"}</Button></div>
         </form>}
       </> : <>
-        <div className="grid gap-3 sm:grid-cols-3">
+        {session.status === "closed" && <div className="grid gap-3 sm:grid-cols-3">
           <div className="rounded-2xl bg-slate-50 p-4"><p className="text-sm text-slate-500">Ventas en efectivo</p><p className="mt-1 text-lg font-bold text-slate-900">{formatCop(session.sales_cash_cop)}</p></div>
           {!onOpened && <div className="rounded-2xl bg-slate-50 p-4"><p className="text-sm text-slate-500">Ajuste neto por cambios</p><p className="mt-1 text-lg font-bold text-slate-900">{formatCop(session.exchange_cash_cop ?? 0)}</p></div>}
           {session.expected_cash_cop != null && <div className="rounded-2xl bg-slate-50 p-4"><p className="text-sm text-slate-500">Efectivo esperado</p><p className="mt-1 text-lg font-bold text-slate-900">{formatCop(session.expected_cash_cop)}</p></div>}
           {session.difference_cash_cop != null && <div className="rounded-2xl bg-slate-50 p-4"><p className="text-sm text-slate-500">Diferencia</p><p className="mt-1 text-lg font-bold text-slate-900">{formatCop(session.difference_cash_cop)}</p></div>}
-        </div>
+        </div>}
         <dl className="grid gap-3 rounded-2xl border border-slate-200 p-4 text-sm sm:grid-cols-2">
           <div><dt className="text-slate-500">Estado</dt><dd className="mt-1 font-semibold text-emerald-700">{session.status === "open" ? "Abierta" : "Cerrada"}</dd></div>
-          <div><dt className="text-slate-500">Base inicial</dt><dd className="mt-1 font-semibold">{formatCop(session.opening_cash_cop)}</dd></div>
+          {session.status === "closed" && <div><dt className="text-slate-500">Base inicial</dt><dd className="mt-1 font-semibold">{formatCop(session.opening_cash_cop)}</dd></div>}
           <div><dt className="text-slate-500">Apertura</dt><dd className="mt-1">{new Date(session.opened_at).toLocaleString("es-CO")}</dd></div>
           {session.closed_at && <div><dt className="text-slate-500">Cierre</dt><dd className="mt-1">{new Date(session.closed_at).toLocaleString("es-CO")}</dd></div>}
         </dl>
-        {session.status === "open" && isAdmin && <form className="space-y-4 border-t border-slate-200 pt-5" onSubmit={closeSession}>
+        {session.status === "open" && isAdmin && <div className="grid items-start gap-5 border-t border-slate-200 pt-5 lg:grid-cols-[minmax(0,1fr)_minmax(280px,0.8fr)]"><form className="order-2 space-y-4 lg:order-1" onSubmit={closeSession}>
           <div><h3 className="font-semibold text-slate-900">Arqueo de efectivo</h3><p className="mt-1 text-sm text-slate-500">El efectivo esperado incluye la base inicial, las ventas y el ajuste neto por cambios.</p></div>
-          <Field label="Efectivo contado físicamente (COP)" type="number" min="0" step="1" value={countedCash} onChange={(event) => setCountedCash(Number(event.target.value))} required />
+          <Field label="Efectivo contado físicamente (COP)" type="number" min="0" step="1" max="2000000000" value={countedCash} onChange={(event) => setCountedCash(Number(event.target.value))} required />
           <Field label="Notas / gastos del día (opcional)" value={note} maxLength={1000} onChange={(event) => setNote(event.target.value)} />
           <p className="text-xs text-slate-500">Registra aquí gastos y pagos electrónicos para que queden asociados al cierre.</p>
           <Button type="submit" variant="danger" disabled={working}>{working ? "Cerrando…" : "Confirmar y cerrar caja"}</Button>
-        </form>}
+        </form>
+          <aside className="order-1 min-w-0 space-y-4 lg:order-2" aria-label="Ayuda para el arqueo">
+            <section className="rounded-2xl border border-blue-100 bg-blue-50 p-5" aria-labelledby="expected-cash-title">
+              <h3 id="expected-cash-title" className="text-sm font-semibold text-blue-900">Efectivo esperado antes del cierre</h3>
+              <p className="mt-2 text-2xl font-bold text-blue-950" aria-live="polite">{formatCop(expectedCash)}</p>
+              <p className="mt-2 text-sm leading-relaxed text-blue-900">Base {formatCop(session.opening_cash_cop)} + ventas {formatCop(session.sales_cash_cop)}{(session.exchange_cash_cop ?? 0) !== 0 && <> · Ajustes por cambios {formatCop(session.exchange_cash_cop ?? 0)}</>}</p>
+            </section>
+            <CashCalculator disabled={working} onUseResult={setCountedCash} />
+          </aside>
+        </div>}
       </>}
       {!isAdmin && <p className="text-xs text-slate-500">La apertura y el cierre están disponibles solo para administración.</p>}
       {!loading && <Button variant="secondary" onClick={() => void reload()}>Actualizar estado</Button>}

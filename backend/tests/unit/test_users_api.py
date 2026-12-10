@@ -103,3 +103,21 @@ def test_user_routes_reject_non_admin_users():
     response = client.get("/api/users/")
     assert response.status_code == 403
     assert client.patch("/api/users/user-id", json={"is_active": True}).status_code == 403
+
+
+def test_owner_protection_cannot_be_bypassed_through_http_or_assigned_by_request():
+    app = FastAPI()
+    app.include_router(users_router)
+    app.dependency_overrides[get_current_user] = lambda: {"_id": "another-admin", "role": "admin"}
+    repository = ApiUserRepository()
+    repository.users = [{"_id": "owner-id", "username": "owner", "email": "owner@example.com",
+                         "full_name": "Owner", "role": "admin", "is_active": True, "is_owner": True}]
+    app.dependency_overrides[get_user_service] = lambda: UserService(repository)
+    client = TestClient(app)
+    assert client.get("/api/users/").json()[0]["is_owner"] is True
+    for payload in [{"is_active": False}, {"role": "vendor"}, {"password": "new-password"}, {"email": "other@example.com"}]:
+        assert client.patch("/api/users/owner-id", json=payload).status_code == 403
+    assert client.delete("/api/users/owner-id").status_code == 403
+    assert client.patch("/api/users/owner-id", json={"is_owner": False}).status_code == 422
+    assert client.post("/api/users/", json={"username": "new-person", "email": "new@example.com",
+        "full_name": "New", "password": "password123", "is_owner": True}).status_code == 422

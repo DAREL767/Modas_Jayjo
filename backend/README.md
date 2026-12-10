@@ -22,6 +22,25 @@ No existe auto-registro: la primera vinculación requiere un usuario activo crea
 
 En el primer arranque se convierten los roles históricos `vendedor` y `cajero` a `vendor`. La identidad exacta del administrador sembrado por la versión anterior (`admin` / `admin@modasjayjo.com`) se desactiva y degrada a `vendor`; configura un username y email nuevos para crear el administrador seguro. La operación es idempotente y conserva el registro para referencias históricas. Después de esta normalización los únicos roles nuevos y válidos son `admin` y `vendor`.
 
+## Cuenta propietaria (CR-051)
+
+Al iniciar, el mantenimiento identifica la cuenta existente con correo
+`sjoelstiven@gmail.com` y la marca como propietaria mediante `is_owner`.
+No crea cuentas ni contraseñas. Después de asignarse, la propiedad se conserva
+por identidad aunque el titular cambie su correo; no se transfiere a una cuenta
+que use posteriormente el correo inicial. Un índice parcial único permite una
+sola cuenta propietaria.
+
+La propietaria permanece activa y con rol `admin`. Ni su titular ni otros
+administradores pueden desactivarla o degradarla mediante PATCH o DELETE.
+Otros administradores tampoco pueden editar sus credenciales o perfil.
+El titular puede editar sus datos con la revocación de sesiones habitual.
+`is_owner` es de salida: no se admite en creación o edición por API.
+
+La asignación se aplica en el siguiente arranque del backend desplegado y es
+idempotente. Si el mantenimiento debe recuperar rol o estado de la cuenta
+propietaria, rota su versión de sesión; no modifica el vínculo Google.
+
 ## Estructura
 
 - `app/api`: composición de dependencias HTTP y autorización por roles.

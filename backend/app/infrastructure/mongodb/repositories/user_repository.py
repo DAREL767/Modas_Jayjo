@@ -6,7 +6,7 @@ from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
 from app.infrastructure.mongodb.collections import get_users_collection
-from app.modules.users.errors import DuplicateUserError, InvalidUserIdError
+from app.modules.users.errors import DuplicateUserError, InvalidUserIdError, OwnerProtectedError
 from app.modules.users.ports import UserDocument
 from app.modules.auth.errors import GoogleIdentityConflictError
 
@@ -95,23 +95,34 @@ class UserRepository:
     async def update_by_id(
         self, user_id: str, changes: UserDocument
     ) -> UserDocument | None:
+        query = {"_id": self._object_id(user_id)}
+        removes_access = changes.get("is_active") is False or ("role" in changes and changes["role"] != "admin")
+        if removes_access:
+            query["is_owner"] = {"$ne": True}
         try:
-            return await self._users().find_one_and_update(
-                {"_id": self._object_id(user_id)},
-                {"$set": changes},
+            updated = await self._users().find_one_and_update(
+                query, {"$set": changes},
                 return_document=ReturnDocument.AFTER,
                 projection={"password": 0},
             )
         except DuplicateKeyError as exc:
             raise DuplicateUserError from exc
+        if updated is None and removes_access:
+            owner = await self._users().find_one({"_id": query["_id"], "is_owner": True}, {"_id": 1})
+            if owner:
+                raise OwnerProtectedError
+        return updated
 
     async def deactivate_by_id(self, user_id: str) -> bool:
         result = await self._users().update_one(
-            {"_id": self._object_id(user_id), "is_active": {"$ne": False}},
+            {"_id": self._object_id(user_id), "is_active": {"$ne": False}, "is_owner": {"$ne": True}},
             {"$set": {"is_active": False, "session_version": uuid4().hex}},
         )
         if result.matched_count:
             return True
-        return await self._users().find_one(
-            {"_id": self._object_id(user_id)}, {"_id": 1}
-        ) is not None
+        existing = await self._users().find_one(
+            {"_id": self._object_id(user_id)}, {"_id": 1, "is_owner": 1}
+        )
+        if existing and existing.get("is_owner") is True:
+            raise OwnerProtectedError
+        return existing is not None

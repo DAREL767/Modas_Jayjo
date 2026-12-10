@@ -1,4 +1,7 @@
+from uuid import uuid4
+
 from app.infrastructure.mongodb.collections import get_users_collection
+from app.modules.users.ownership import INITIAL_OWNER_EMAIL
 
 
 class UserMaintenanceRepository:
@@ -35,3 +38,17 @@ class UserMaintenanceRepository:
             {"$set": {"role": "vendor", "is_active": False}},
         )
         return True
+
+    async def ensure_owner(self, email: str = INITIAL_OWNER_EMAIL) -> bool:
+        """Claim the existing initial account once; keep ownership by ID thereafter."""
+        users = self._users()
+        owner = await users.find_one({"is_owner": True})
+        if owner is None:
+            owner = await users.find_one({"email": email})
+        if owner is None:
+            return False
+        changes = {"is_owner": True, "role": "admin", "is_active": True}
+        if owner.get("role") != "admin" or owner.get("is_active", True) is False:
+            changes["session_version"] = uuid4().hex
+        result = await users.update_one({"_id": owner["_id"]}, {"$set": changes})
+        return bool(result.matched_count)
