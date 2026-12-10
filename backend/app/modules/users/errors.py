@@ -24,3 +24,7 @@ class CannotModifySelfError(UserError):
 
 class LastActiveAdminError(UserError):
     """Raised when an operation would leave no active administrator."""
+
+
+class OwnerProtectedError(UserError):
+    """Raised when a change could compromise the protected owner account."""

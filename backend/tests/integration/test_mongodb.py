@@ -180,6 +180,7 @@ async def test_mongodb_connection_and_isolated_crud(monkeypatch):
         assert await movements.count_documents({"product_id": product["_id"], "reason": "product_deleted", "delta": -3}) == 1
         await _check_changes(inventory)
         await _check_dashboard()
+        await _check_owner()
     except Exception as exc:
         operation_error = exc
         raise
@@ -314,3 +315,30 @@ async def _check_dashboard():
     assert metrics["low_stock_count"] == low_before + 1
     await inventory.update_one({"_id": low_product.inserted_id}, {"$set": {"stock_quantity": 3}})
     assert (await service.metrics(start))["low_stock_count"] == low_before
+
+
+async def _check_owner():
+    from app.modules.users.ownership import INITIAL_OWNER_EMAIL
+    from app.modules.users.errors import OwnerProtectedError
+    repository = UserRepository()
+    maintenance = UserMaintenanceRepository()
+    assert not await maintenance.ensure_owner()
+    owner = await repository.create({"username": "owner", "email": INITIAL_OWNER_EMAIL,
+        "full_name": "Owner", "password": "test-only", "role": "admin", "is_active": True,
+        "session_version": "original-owner-version", "google_sub": "original-owner-google"})
+    assert await maintenance.ensure_owner()
+    protected = await repository.get_by_id(str(owner["_id"]))
+    assert protected["is_owner"] is True
+    assert protected["session_version"] == "original-owner-version"
+    assert protected["google_sub"] == "original-owner-google"
+    for changes in ({"is_active": False}, {"role": "vendor"}):
+        with pytest.raises(OwnerProtectedError):
+            await repository.update_by_id(str(owner["_id"]), changes)
+    with pytest.raises(OwnerProtectedError):
+        await repository.deactivate_by_id(str(owner["_id"]))
+    await repository.update_by_id(str(owner["_id"]), {"email": "changed-owner@example.invalid"})
+    second = await repository.create({"username": "not-owner", "email": INITIAL_OWNER_EMAIL,
+        "full_name": "Another", "role": "vendor", "is_active": True})
+    assert await maintenance.ensure_owner()
+    assert (await repository.get_by_id(str(owner["_id"])))["is_owner"] is True
+    assert not (await repository.get_by_id(str(second["_id"]))).get("is_owner", False)

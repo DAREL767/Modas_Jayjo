@@ -223,3 +223,46 @@ async def test_legacy_sessions_expire_on_first_critical_change(monkeypatch):
     await service.update_user(user["_id"], UserUpdate(email="new@example.com"), actor_user_id="admin-id")
     with pytest.raises(HTTPException):
         await dependencies.get_current_user(token)
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("actor", ["other-admin", "owner"])
+@pytest.mark.parametrize("changes", [{"is_active": False}, {"role": "vendor"}])
+async def test_owner_cannot_be_disabled_or_demoted(actor, changes):
+    from app.modules.users.errors import OwnerProtectedError
+    repository = FakeUserRepository()
+    service = UserService(repository)
+    repository.users = [{"_id": "owner", "username": "owner", "email": "owner@example.com",
+                         "role": "admin", "is_active": True, "is_owner": True}]
+    with pytest.raises(OwnerProtectedError):
+        await service.update_user("owner", UserUpdate(**changes), actor_user_id=actor)
+    with pytest.raises(OwnerProtectedError):
+        await service.deactivate_user("owner", actor_user_id=actor)
+    assert repository.users[0]["is_active"] is True
+    assert repository.users[0]["role"] == "admin"
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("changes", [{"email": "other@example.com"}, {"password": "new-password"}, {"full_name": "Other"}])
+async def test_other_admin_cannot_edit_owner(changes):
+    from app.modules.users.errors import OwnerProtectedError
+    repository = FakeUserRepository()
+    service = UserService(repository)
+    owner = await service.create_user(make_user(role=UserRole.ADMIN))
+    owner["is_owner"] = True
+    before = dict(owner)
+    with pytest.raises(OwnerProtectedError):
+        await service.update_user(owner["_id"], UserUpdate(**changes), actor_user_id="other-admin")
+    assert owner == before
+
+
+@pytest.mark.anyio
+async def test_owner_can_edit_own_credentials_without_transferring_ownership():
+    repository = FakeUserRepository()
+    service = UserService(repository)
+    owner = await service.create_user(make_user(role=UserRole.ADMIN))
+    owner["is_owner"] = True
+    old_version = owner["session_version"]
+    updated = await service.update_user(owner["_id"], UserUpdate(email="new-owner@example.com"), actor_user_id=owner["_id"])
+    assert updated["is_owner"] is True
+    assert updated["session_version"] != old_version

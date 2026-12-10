@@ -6,6 +6,16 @@ versionado semántico y se identifican mediante etiquetas Git.
 
 ## [Unreleased]
 
+### Añadido
+- Cuenta propietaria persistente asociada inicialmente a la cuenta existente de
+  sjoelstiven@gmail.com. No puede desactivarse ni perder su rol administrador;
+  solo su titular puede editarla y la protección se conserva si cambia de correo
+  (CR-051).
+- Resumen compacto del efectivo esperado antes del cierre, con base, ventas y
+  ajustes por cambios, junto con una calculadora de operaciones cuyo resultado
+  se aplica al conteo solo por decisión del usuario (CR-051).
+- Logo del negocio como icono de pestaña y acceso directo de navegador (CR-051).
+
 ## [1.0.0] - 2026-11-22
 
 Primera entrega estable del sistema POS del negocio, consolidada desde

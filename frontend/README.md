@@ -65,3 +65,20 @@ La interfaz consume rutas bajo `/api`: autenticación Google y `/me`, inventario
 El vendor puede consultar existencias y registrar ventas. El admin también administra prendas, usuarios y cierres de caja. El costo unitario solo se presenta para admin cuando la API lo devuelve.
 
 La primera entrega requiere que el backend incluya las rutas POS (inventario, ventas y caja) del PR #20. La UI no crea sesiones de caja automáticamente ni simula una venta si la API rechaza la operación.
+
+
+## Propietario y apoyo al arqueo (CR-051)
+
+Personal identifica la cuenta propietaria y bloquea sus cambios de rol y
+desactivación. Solo su titular puede abrir su edición; la API impone también
+estas restricciones. La cabecera muestra su condición de propietario.
+
+Antes de cerrar caja se presenta un único resumen del esperado: base inicial,
+ventas netas y ajustes por cambios. Se actualiza con los datos de la sesión
+abierta y no rellena automáticamente el conteo físico.
+
+La calculadora desplegable acepta suma, resta, multiplicación, división y
+paréntesis, por botones o teclado. Usa un analizador aritmético sin ejecutar
+código. El usuario puede pasar el resultado al conteo con un botón; esto no
+confirma el cierre. Solo se aplican pesos enteros no negativos dentro del
+límite del backend. El logo existente se utiliza también como favicon.

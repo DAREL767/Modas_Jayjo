@@ -69,7 +69,7 @@ export function UsersPage() {
   };
 
   const setRole = async (member: User, role: UserRole) => {
-    if (!accessToken || member.id === currentUser?.id) return;
+    if (!accessToken || member.is_owner || member.id === currentUser?.id) return;
     setWorking(true); setError(null); setNotice("");
     try { await api.updateUser(accessToken, member.id, { role }); setNotice(`Rol actualizado para ${member.full_name}.`); await reload(); }
     catch (caught) { setError(caught); }
@@ -77,7 +77,7 @@ export function UsersPage() {
   };
 
   const deactivate = async (member: User) => {
-    if (!accessToken || member.id === currentUser?.id || !window.confirm(`¿Desactivar la cuenta de ${member.full_name}?`)) return;
+    if (!accessToken || member.is_owner || member.id === currentUser?.id || !window.confirm(`¿Desactivar la cuenta de ${member.full_name}?`)) return;
     setWorking(true); setError(null); setNotice("");
     try { await api.deactivateUser(accessToken, member.id); setNotice(`La cuenta de ${member.full_name} fue desactivada.`); await reload(); }
     catch (caught) { setError(caught); }
@@ -102,11 +102,11 @@ export function UsersPage() {
           <tbody className="divide-y divide-slate-100">{users.map((member) => {
             const isSelf = member.id === currentUser?.id;
             return <tr key={member.id} className={!member.is_active ? "bg-slate-50 text-slate-400" : ""}>
-              <td className="px-4 py-3"><p className="font-semibold text-slate-900">{member.full_name}{isSelf && <span className="ml-2 text-xs text-blue-600">Tú</span>}</p><p className="text-xs text-slate-500">{member.email}</p></td>
+              <td className="px-4 py-3"><p className="font-semibold text-slate-900">{member.full_name}{member.is_owner && <span className="ml-2 rounded-full bg-amber-50 px-2 py-1 text-xs text-amber-800">Propietario</span>}{isSelf && <span className="ml-2 text-xs text-blue-600">Tú</span>}</p><p className="text-xs text-slate-500">{member.email}</p></td>
               <td className="px-4 py-3 font-mono text-xs">{member.username}</td>
-              <td className="px-4 py-3"><select aria-label={`Rol de ${member.full_name}`} disabled={working || isSelf || !member.is_active} value={member.role} onChange={(event) => void setRole(member, event.target.value as UserRole)} className="min-h-9 rounded-lg border border-slate-200 bg-white px-2"><option value="admin">Administrador</option><option value="vendor">Vendedor</option></select></td>
+              <td className="px-4 py-3"><select aria-label={`Rol de ${member.full_name}`} disabled={working || isSelf || member.is_owner || !member.is_active} value={member.role} onChange={(event) => void setRole(member, event.target.value as UserRole)} className="min-h-9 rounded-lg border border-slate-200 bg-white px-2"><option value="admin">Administrador</option><option value="vendor">Vendedor</option></select></td>
               <td className="px-4 py-3">{member.is_active ? "Activa" : "Inactiva"}</td>
-              <td className="px-4 py-3"><div className="flex gap-2"><Button variant="secondary" disabled={working} onClick={() => { setEditing(member); setEditError(null); setEditDraft({ username: member.username, email: member.email, full_name: member.full_name, password: "" }); }}>Editar</Button>{member.is_active ? <Button variant="danger" className="min-h-9 px-3 text-xs" disabled={working || isSelf} onClick={() => void deactivate(member)}>{isSelf ? "Cuenta actual" : "Desactivar"}</Button> : <Button className="min-h-9 px-3 text-xs" disabled={working} onClick={() => void reactivate(member)}>Reactivar</Button>}</div></td>
+              <td className="px-4 py-3"><div className="flex gap-2"><Button variant="secondary" disabled={working || (member.is_owner && !isSelf)} onClick={() => { setEditing(member); setEditError(null); setEditDraft({ username: member.username, email: member.email, full_name: member.full_name, password: "" }); }}>Editar</Button>{member.is_active ? <Button variant="danger" className="min-h-9 px-3 text-xs" disabled={working || isSelf || member.is_owner} onClick={() => void deactivate(member)}>{member.is_owner ? "Cuenta protegida" : isSelf ? "Cuenta actual" : "Desactivar"}</Button> : <Button className="min-h-9 px-3 text-xs" disabled={working} onClick={() => void reactivate(member)}>Reactivar</Button>}</div></td>
             </tr>;
           })}</tbody>
         </table></div>}

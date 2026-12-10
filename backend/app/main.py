@@ -26,6 +26,7 @@ async def lifespan(app: FastAPI):
         await ensure_cash_register_indexes()
         await ensure_sales_indexes()
         await maintenance.disable_public_bootstrap_admin()
+        owner_found = await maintenance.ensure_owner()
         await create_initial_admin(
             users,
             username=settings.INITIAL_ADMIN_USERNAME,
@@ -33,6 +34,8 @@ async def lifespan(app: FastAPI):
             full_name=settings.INITIAL_ADMIN_FULL_NAME,
             password=settings.INITIAL_ADMIN_PASSWORD,
         )
+        if not owner_found:
+            await maintenance.ensure_owner()
         yield
     finally:
         await close_mongo_connection()

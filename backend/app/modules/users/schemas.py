@@ -39,10 +39,14 @@ class UserBase(BaseModel):
 
 
 class UserCreate(UserBase):
+    model_config = ConfigDict(extra="forbid")
+
     password: str = Field(..., min_length=6)
 
 
 class UserUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     username: str | None = Field(default=None, min_length=3, max_length=50)
     email: EmailStr | None = None
     full_name: str | None = Field(default=None, min_length=1, max_length=120)
@@ -76,6 +80,7 @@ class UserResponse(UserBase):
     model_config = ConfigDict(populate_by_name=True, extra="ignore")
 
     id: str = Field(validation_alias="_id")
+    is_owner: bool = False
 
     @field_validator("id", mode="before")
     @classmethod

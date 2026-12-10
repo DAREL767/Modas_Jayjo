@@ -12,6 +12,10 @@ async def ensure_user_indexes() -> None:
     await users.create_index("username", unique=True, name=USERNAME_INDEX)
     await users.create_index("email", unique=True, name=EMAIL_INDEX)
     await users.create_index(
+        "is_owner", unique=True, name="uq_users_owner",
+        partialFilterExpression={"is_owner": True},
+    )
+    await users.create_index(
         "google_sub",
         unique=True,
         name=GOOGLE_SUBJECT_INDEX,

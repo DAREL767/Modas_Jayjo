@@ -6,10 +6,12 @@ from app.modules.users.errors import (
     DuplicateUserError,
     EmptyUserUpdateError,
     LastActiveAdminError,
+    OwnerProtectedError,
     UserNotFoundError,
 )
 from app.modules.users.ports import UserDocument, UserRepositoryPort
 from app.modules.users.schemas import UserCreate, UserUpdate
+from app.modules.users.ownership import is_owner
 from app.security.passwords import get_password_hash
 
 
@@ -43,6 +45,12 @@ class UserService:
         if not changes:
             raise EmptyUserUpdateError
         existing = await self.get_user(user_id)
+        if is_owner(existing) and (
+            actor_user_id != str(existing["_id"])
+            or changes.get("is_active") is False
+            or ("role" in changes and changes["role"] != "admin")
+        ):
+            raise OwnerProtectedError
         credential_change = "password" in changes or any(
             key in changes and changes[key] != existing.get(key)
             for key in ("username", "email", "role", "is_active")
@@ -87,6 +95,8 @@ class UserService:
         user = await self._users.get_by_id(user_id)
         if user is None:
             raise UserNotFoundError
+        if is_owner(user):
+            raise OwnerProtectedError
         if user.get("role") == "admin" and user.get("is_active", True) is not False:
             if str(user["_id"]) == actor_user_id:
                 raise CannotModifySelfError

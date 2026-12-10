@@ -19,7 +19,7 @@ export function WorkspaceHeader({ user, section, onSectionChange, onHome, onSign
       <button type="button" aria-current={section === "administration" ? "page" : undefined} onClick={() => onSectionChange("administration")}>Administración</button>
     </nav>}
     <div className="workspace-account">
-      <div className="workspace-greeting"><div><strong>Hola, {user.full_name.trim().split(/\s+/)[0]}</strong><small>{user.role === "admin" ? "Administrador" : "Vendedor"}</small></div><img src={profileIcon} alt="" /></div>
+      <div className="workspace-greeting"><div><strong>Hola, {user.full_name.trim().split(/\s+/)[0]}</strong><small>{user.is_owner ? "Propietario" : user.role === "admin" ? "Administrador" : "Vendedor"}</small></div><img src={profileIcon} alt="" /></div>
       <button type="button" className="workspace-signout" onClick={onSignOut}>Salir</button>
     </div>
   </div></header>;
